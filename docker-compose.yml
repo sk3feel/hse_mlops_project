@@ -1,0 +1,140 @@
+name: login_guard
+
+x-app: &app
+  image: loginguard:local
+  build: .
+  environment: &environment
+    DATABASE_URL: postgresql://game:game@postgres:5432/loginguard
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    DATA_DIR: /app/data
+    LOG_DIR: /runtime/logs
+    API_URL: http://api:8000
+  volumes:
+    - logs:/runtime/logs
+
+services:
+  postgres:
+    image: postgres:16.9
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: game
+      POSTGRES_PASSWORD: game
+      POSTGRES_DB: loginguard
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U game -d loginguard]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  kafka:
+    image: loginguard-kafka:local
+    restart: unless-stopped
+    build: ./kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes:
+      - kafka:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD-SHELL, /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  init:
+    <<: *app
+    command: python -m app.bootstrap
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+
+  api:
+    <<: *app
+    ports: ['8000:8000']
+    depends_on:
+      init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: python -m app.worker
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  ui:
+    <<: *app
+    command: streamlit run app/ui.py --server.address=0.0.0.0 --server.port=8501 --browser.gatherUsageStats=false
+    ports: ['8501:8501']
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+
+  demo:
+    <<: *app
+    command: python -m app.demo
+    depends_on:
+      api: {condition: service_healthy}
+      worker: {condition: service_started}
+
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    environment:
+      <<: *environment
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'false'
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/state/airflow.db
+      AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: '30'
+    volumes:
+      - airflow:/opt/airflow/state
+      - airflow_logs:/opt/airflow/logs
+    ports: ['8080:8080']
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  grafana:
+    image: loginguard-grafana:local
+    build:
+      context: .
+      target: dashboard
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - grafana:/var/lib/grafana
+    ports: ['3000:3000']
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  kafka:
+  logs:
+  airflow:
+  airflow_logs:
+  grafana:

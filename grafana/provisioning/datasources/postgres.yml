@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: PostgreSQL
+    uid: loginguard-db
+    type: postgres
+    url: postgres:5432
+    user: game
+    isDefault: true
+    secureJsonData:
+      password: game
+    jsonData:
+      database: loginguard
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false

@@ -1,0 +1,6 @@
+-r requirements-ml.txt
+confluent-kafka==2.10.0
+fastapi==0.115.12
+uvicorn==0.34.2
+streamlit==1.45.1
+pyarrow==18.1.0
