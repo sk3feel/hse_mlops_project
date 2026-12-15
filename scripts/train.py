@@ -9,7 +9,7 @@ from sklearn.ensemble import IsolationForest
 from sklearn.metrics import roc_auc_score
 
 from app.features import FEATURES
-from app.model import THRESHOLD, scores
+from app.model import BLOCK, THRESHOLD, scores
 
 
 def fit(frame):
@@ -30,6 +30,7 @@ def evaluate(bundle, path):
     for name, flag in [
         ('changed', changed),
         ('new_country', test.country == 1),
+        ('block', changed & (score >= BLOCK)),
         ('service', changed & (score >= THRESHOLD)),
     ]:
         report[name] = dict(checks=int(flag.sum()), hits=int(y[flag].sum()))

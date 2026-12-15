@@ -20,7 +20,7 @@ def main():
             json={
                 'scenario': example['scenario'],
                 'example_id': example['id'],
-                'request_id': str(uuid5(NAMESPACE_URL, 'loginguard:' + key)),
+                'request_id': str(uuid5(NAMESPACE_URL, 'loginguard-v2:' + key)),
             },
             timeout=15,
         )

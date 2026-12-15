@@ -231,7 +231,7 @@
         "x": 12,
         "y": 4,
         "w": 12,
-        "h": 8
+        "h": 4
       },
       "targets": [
         {
@@ -263,7 +263,7 @@
     },
     {
       "id": 9,
-      "title": "Захваты в демо-выборке",
+      "title": "Подозрительные входы в выборке",
       "type": "table",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -326,6 +326,90 @@
           },
           "rawQuery": true,
           "rawSql": "SELECT * FROM daily_summary ORDER BY day DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "Блокировки",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "loginguard-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "loginguard-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM predictions WHERE action='block' AND $__timeFilter(created_at)",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Модель последнего прогноза",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "loginguard-db"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "loginguard-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT model_version FROM predictions WHERE status='done' AND model_version IS NOT NULL ORDER BY finished_at DESC LIMIT 1",
           "format": "table"
         }
       ],

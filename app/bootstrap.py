@@ -10,6 +10,7 @@ from app.db import SCHEMA, connection
 
 
 def main():
+    os.chown("/published", 50000, 0)
     data = Path(os.getenv('DATA_DIR', 'data'))
     with connection() as conn, conn.cursor() as cursor:
         cursor.execute(SCHEMA)

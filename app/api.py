@@ -50,7 +50,7 @@ def examples():
 @app.get('/predictions')
 def predictions(limit: int = Query(200, ge=1, le=1000)):
     return query(
-        '''SELECT id, status, source, score, verify, true_label,
+        '''SELECT id, status, source, score, verify, action, model_version, true_label,
                    latency_ms, error, created_at, finished_at, features
                    FROM predictions ORDER BY created_at DESC LIMIT %s''',
         (limit,),

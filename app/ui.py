@@ -71,7 +71,7 @@ if page == 'Проверка входа':
         st.subheader('Новый вход')
         mode = st.radio(
             'Пример',
-            ['Исходный', 'Как прошлый', 'Другая сеть'],
+            ['Исходный', 'Как прошлый', 'Поездка', 'Другая сеть'],
             horizontal=True,
             label_visibility='collapsed',
         )
@@ -80,7 +80,9 @@ if page == 'Проверка входа':
         if mode != 'Исходный':
             login = {**last, 'time': last['time'] + 3600000}
             errors = 0
-        if mode == 'Другая сеть':
+        if mode in ['Поездка', 'Другая сеть']:
+            if mode == 'Поездка':
+                login['time'] += 86400000
             login.update(country='JP', network='999999', ip='192.0.2.1')
             if last['country'] == 'JP':
                 login['country'] = 'DE'
@@ -111,12 +113,17 @@ if page == 'Проверка входа':
                 dict(login=login, history=history, failures=errors), example['id']
             )
             st.metric('Аномальность', f"{100*row['score']:.2f} / 100")
-            if row['verify']:
+            st.caption('Модель ' + row['model_version'])
+            if row['action'] == 'block':
+                st.error(
+                    'Временно заблокировать аккаунт до подтверждения личности'
+                )
+            elif row['action'] == 'code':
                 st.warning('Запросить код подтверждения')
             else:
                 st.success('Пропустить без кода')
         st.caption(
-            'Код нужен при смене страны и аномальности от 95. Балл не равен вероятности взлома.'
+            'При смене страны от 95 баллов рекомендуем запросить код, от 99,9 балла предлагаем временную блокировку.'
         )
 
 else:
@@ -128,14 +135,17 @@ else:
     df = df[df.status == 'done'].copy()
     df['source'] = df.source.map({'manual': 'Ручной', 'historical': 'Из данных'})
     source = a.selectbox('Источник', ['Все', 'Ручной', 'Из данных'])
-    only_checks = b.checkbox('Только с запросом кода')
+    decision = b.selectbox('Решение', ['Все', 'Пропустить', 'Код', 'Блокировка'])
     c.button('Обновить')
     if source != 'Все':
         df = df[df.source == source]
-    if only_checks:
-        df = df[df.verify]
+    df['action'] = df.action.map(
+        {'allow': 'Пропустить', 'code': 'Код', 'block': 'Блокировка'}
+    ).fillna('Архив')
+    if decision != 'Все':
+        df = df[df.action == decision]
     df['score'] = (df.score * 100).round(2)
-    st.write(f'Входов {len(df)} · Запросов кода {df.verify.sum()}')
+    st.write(f'Входов {len(df)} · Проверок {df.verify.sum()}')
     counts = (
         pd.cut(
             df.score, range(0, 101, 10), include_lowest=True, labels=range(10, 101, 10)
@@ -156,6 +166,6 @@ else:
         key=str(tuple(counts)),
         use_container_width=True,
     )
-    table = df[['created_at', 'score', 'verify', 'source']]
-    table.columns = ['Время', 'Балл', 'Запрос кода', 'Источник']
+    table = df[['created_at', 'score', 'action', 'source']]
+    table.columns = ['Время', 'Балл', 'Решение', 'Источник']
     st.dataframe(table, hide_index=True, use_container_width=True)

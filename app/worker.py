@@ -1,3 +1,4 @@
+from pathlib import Path
 import joblib
 import json
 import logging
@@ -13,7 +14,7 @@ from app.features import Scenario
 from app.model import predict
 
 
-def process(request_id, bundle):
+def process(request_id, bundle, version):
     with connection() as conn, conn.cursor() as cursor:
         cursor.execute(
             'SELECT status, scenario FROM predictions WHERE id=%s FOR UPDATE',
@@ -28,11 +29,13 @@ def process(request_id, bundle):
             elapsed = (time.perf_counter() - started) * 1000
             cursor.execute(
                 '''UPDATE predictions SET status='done', score=%s, verify=%s,
-                              threshold=%s, features=%s, latency_ms=%s,
+                              action=%s,model_version=%s,threshold=%s, features=%s, latency_ms=%s,
                               finished_at=now(), error=NULL WHERE id=%s''',
                 (
                     result['score'],
                     result['verify'],
+                    result['action'],
+                    version,
                     result['threshold'],
                     Json(result['features']),
                     elapsed,
@@ -67,6 +70,10 @@ def main():
     consumer.subscribe(['score_requests'])
     bundle = joblib.load('models/isolation.joblib')
 
+    version = 'initial'
+    path = Path('/published/model.joblib')
+    modified = None
+
     def stop(signum, frame):
         raise SystemExit
 
@@ -79,7 +86,11 @@ def main():
             if message.error():
                 logging.error('Kafka: %s', message.error())
                 continue
-            process(json.loads(message.value())['request_id'], bundle)
+            if path.exists() and path.stat().st_mtime_ns != modified:
+                modified = path.stat().st_mtime_ns
+                version, bundle = joblib.load(path)
+                logging.info('загрузили модель %s', version)
+            process(json.loads(message.value())['request_id'], bundle, version)
             consumer.commit(message=message, asynchronous=False)
     finally:
         consumer.close()

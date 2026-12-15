@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS predictions (
     threshold double precision, latency_ms double precision, error text,
     created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz
 );
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS action text;
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS model_version text;
 CREATE TABLE IF NOT EXISTS daily_summary (
     day date, predictions bigint, avg_score double precision,
     checks bigint, avg_latency_ms double precision, labeled bigint,

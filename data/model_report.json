@@ -10,6 +10,10 @@
     "checks": 14795,
     "hits": 23
   },
+  "block": {
+    "checks": 2462,
+    "hits": 4
+  },
   "service": {
     "checks": 23029,
     "hits": 23
